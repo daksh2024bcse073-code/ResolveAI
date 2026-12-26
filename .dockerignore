@@ -1,0 +1,11 @@
+*
+!app.py
+!live.py
+!database.py
+!metrics.py
+!retrieval.py
+!requirements.txt
+!migrations/
+!model/
+!dist/
+**/__pycache__/

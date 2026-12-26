@@ -1,0 +1,52 @@
+services:
+  app:
+    build: .
+    image: ${RESOLVE_IMAGE:-resolveai:local}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${RESOLVE_PORT:-8070}:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:${RESOLVE_PG_PASSWORD:?Set RESOLVE_PG_PASSWORD}@db:5432/resolve
+      REDIS_URL: redis://redis:6379/0
+      RESOLVE_SECRET: ${RESOLVE_SECRET:-}
+      RESOLVE_HTTPS: ${RESOLVE_HTTPS:-0}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      TOKEN_USD_PER_MILLION: ${TOKEN_USD_PER_MILLION:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: resolve
+      POSTGRES_PASSWORD: ${RESOLVE_PG_PASSWORD:?Set RESOLVE_PG_PASSWORD}
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - resolve_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d resolve"]
+      interval: 3s
+      timeout: 4s
+      retries: 15
+volumes:
+  resolve_data:
